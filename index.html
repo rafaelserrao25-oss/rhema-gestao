@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1B2F63">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Rhema">
+  <title>Rhema Gestão</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icones/icone-180.png">
+  <link rel="icon" href="icones/icone-192.png">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <section id="entrada" class="entrada" hidden></section>
+  <div id="app" hidden>
+    <header><img src="icones/logo.png" alt="Construtora Rhema"><div><h1 id="titulo"></h1><p id="posicao"></p></div></header>
+    <main id="tela"></main>
+    <nav id="abas" aria-label="Menu"></nav>
+  </div>
+  <div id="folha-modal" class="modal" hidden><div class="modal-caixa" role="dialog" aria-modal="true"><button class="fechar" data-acao="fechar" aria-label="Fechar">×</button><div id="modal-corpo"></div></div></div>
+  <div id="recado" class="recado" role="status" hidden></div>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
