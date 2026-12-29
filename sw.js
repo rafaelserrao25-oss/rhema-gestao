@@ -1,5 +1,5 @@
 // Guarda só a "casca" do aplicativo. Dados e documentos da Rhema nunca ficam em cache.
-const VERSAO = "rhema-3";
+const VERSAO = "rhema-4";
 const CASCA = ["./", "index.html", "app.css", "app.js", "config.js", "manifest.webmanifest", "icones/logo.png", "icones/icone-180.png", "icones/icone-192.png"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(CASCA)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSAO).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

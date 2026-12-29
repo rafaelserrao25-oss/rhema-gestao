@@ -133,7 +133,7 @@
     $("#modal-corpo").dataset.lic = id;
   }
   const formPedido = () => modal(`<h2>Fazer pedido</h2><form id="form-pedido"><label>O que você precisa?<textarea name="texto" rows="4" maxlength="1000" required placeholder="Ex.: contrato de Ipameri com a planilha vencedora"></textarea></label><button class="btn forte">Enviar ao Rafael</button></form>`);
-  const formSenha = () => `<form id="form-senha"><label>Nova senha (pelo menos 10 caracteres)<input name="s1" type="password" autocomplete="new-password" minlength="10" required></label><label>Repita a senha<input name="s2" type="password" autocomplete="new-password" minlength="10" required></label><p class="erro" hidden></p><button class="btn forte">Salvar senha</button></form>`;
+  const formSenha = () => `<form id="form-senha"><label>Nova senha (pelo menos 6 caracteres)<input name="s1" type="password" autocomplete="new-password" minlength="6" required></label><label>Repita a senha<input name="s2" type="password" autocomplete="new-password" minlength="6" required></label><p class="erro" hidden></p><button class="btn forte">Salvar senha</button></form>`;
 
   async function compartilhar() {
     const texto = "OBRAS GANHAS PELA RHEMA\n\n" + obras().map((g) => `• ${g.orgao}: ${g.objeto}\n  Preço cheio ${brl(g.cheio)} | Ganho ${brl(g.ganho)}`).join("\n") + `\n\nTotal ganho: ${brl(soma(obras(), "ganho"))}\nPosição em ${quando(D.gerado_em)}`;
@@ -222,7 +222,7 @@
       if (f.id === "form-resposta") { await responder(f.dataset.id, v.get("r").trim()); fechar(); render(false); }
       if (f.id === "form-senha") {
         if (v.get("s1") !== v.get("s2")) erro("As duas senhas não são iguais.");
-        else { const { error } = await sb.auth.updateUser({ password: v.get("s1") }); if (error) erro("Não deu para salvar. Entre de novo e tente outra senha."); else { history.replaceState(null, "", location.pathname); fechar(); recado("Senha salva."); if (!eu) await abrir(); } }
+        else { const { error } = await sb.auth.updateUser({ password: v.get("s1") }); if (error) erro(error.code === "same_password" ? "Essa já é a sua senha atual. Escolha outra." : error.code === "weak_password" ? "Senha fraca. Escolha outra." : "Não deu para salvar. Entre de novo e tente outra senha."); else { history.replaceState(null, "", location.pathname); fechar(); recado("Senha salva."); if (!eu) await abrir(); } }
       }
     } catch (e) { falhou(e); } finally { b.disabled = false; }
   });
