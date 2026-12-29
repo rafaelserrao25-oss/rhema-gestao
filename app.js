@@ -18,9 +18,9 @@
   const falta = (i) => { const d = dias(i); return d < 0 ? `há ${-d} dia${d < -1 ? "s" : ""}` : d === 0 ? "hoje" : d === 1 ? "amanhã" : `em ${d} dias`; };
   const soma = (l, k) => l.reduce((t, x) => t + (x[k] || 0), 0);
   const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const seguro = (u) => /^https:\/\//.test(u || "") ? esc(u) : "";
   const FASES = { analise: "Em análise", confirmada: "Confirmada", disputada: "Disputada", recurso: "Em recurso" };
   const TOM = { analise: "alerta", confirmada: "", disputada: "ok", recurso: "" };
+  const GRUPOS = { ordem: ["Ordem de serviço emitida", "ok"], aguarda_ordem: ["Contrato assinado, falta a ordem de serviço", ""], assinar: ["Ganha, falta assinar o contrato", "alerta"], recurso: ["Em 1º lugar, com recurso", "alerta"] };
   const criador = () => eu.papel === "criador";
   const recado = (t) => { const r = $("#recado"); r.textContent = t; r.hidden = false; clearTimeout(recado.t); recado.t = setTimeout(() => { r.hidden = true; }, 4500); };
 
@@ -68,14 +68,17 @@
   const cartao = (t, c) => `<section class="cartao">${t ? `<h2>${t}</h2>` : ""}${c}</section>`;
   const filtros = (nome, ops, sel) => `<div class="filtros">${ops.map(([v, t]) => `<button data-filtro="${nome}" data-v="${esc(v)}" aria-pressed="${v === sel}">${esc(t)}</button>`).join("")}</div>`;
   const numero = (r, v, d) => `<div class="cartao"><span class="suave">${r}</span><strong>${v}</strong><span class="suave">${d}</span></div>`;
-  const obras = () => D.ganhas.filter((g) => !g.ata);
+  const lista = () => D.obras.lista;
+  const obras = () => lista().filter((o) => !o.ata && o.grupo !== "recurso");   // ganhas de fato: sem ata e sem recurso
+  const linhaObra = (o) => `<button class="linha" data-obra="${o.n}"><span class="dia">${o.n}</span><span class="cresce"><strong>${esc(o.nome)}</strong><span class="suave">${esc(o.orgao)} · ${esc(o.edital)}</span><span class="valor">${brl(o.valor)}${o.ata ? " (ata, por demanda)" : ""}</span><span class="proximo">${esc(o.falta)}</span></span></button>`;
 
   const TELAS = {
     inicio: ["Início", () => {
-      const dec = paraDecidir(), ab = abertos(), f = D.folha.meses.at(-1);
+      const assinar = lista().filter((o) => o.assinatura_rhema), dec = paraDecidir(), ab = abertos(), f = D.folha.meses.at(-1);
       const prox = D.licitacoes.filter((l) => l.data && dias(l.data) >= 0).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
       return (dec.length ? cartao(`Para você decidir (${dec.length})`, dec.map(linhaLic).join("")) : "")
-        + `<div class="numeros">${numero("Obras ganhas", obras().length, brl(soma(obras(), "ganho")))}${numero("Licitações em andamento", D.licitacoes.length, D.licitacoes.filter((l) => l.fase === "recurso").length + " em recurso")}
+        + (assinar.length ? cartao("Falta a Rhema assinar", assinar.map(linhaObra).join("")) : "")
+        + `<div class="numeros">${numero("Obras ganhas", obras().length, brl(soma(obras(), "valor")))}${numero("Licitações em andamento", D.licitacoes.length, D.licitacoes.filter((l) => l.fase === "recurso").length + " em recurso")}
            ${numero("Folha líquida", brl(f.liquido), mesBR(f.mes) + " · " + f.pessoas + " pessoas")}${numero("Pedidos em aberto", ab.length, "aguardando resposta")}</div>`
         + cartao("Próximas datas", prox.slice(0, 5).map(linhaLic).join("") || "<p class='suave'>Nenhuma data marcada.</p>")
         + cartao("Precisa de alguma coisa?", `<p class="suave">Peça aqui e acompanhe a resposta do Rafael.${ab.length ? ` Pedidos abertos: ${ab.length}.` : ""}</p><div class="botoes"><button class="btn forte" data-acao="novo-pedido">Fazer pedido</button><button class="btn" data-ir="pedidos">Ver pedidos</button></div>`);
@@ -85,11 +88,11 @@
       return filtros("fase", [["todas", "Todas"], ...Object.entries(FASES)], fase) + cartao("", l.map(linhaLic).join("") || "<p class='suave'>Nenhuma licitação nesta fase.</p>");
     }],
     obras: ["Obras e contratos", () => {
-      const o = obras(), com = o.filter((g) => g.cheio), cheio = soma(com, "cheio"), ganho = soma(com, "ganho");
-      const lg = (g, i) => `<button class="linha" data-ganha="${i}"><span class="cresce"><strong>${esc(g.orgao)}</strong><span class="suave">${esc(g.objeto)}</span><br><span class="selo ${g.assinado ? "ok" : "alerta"}">${g.ata ? "Ata, só vale com ordem de serviço" : g.assinado ? "Contrato assinado" : "Contrato a assinar"}</span></span><span class="valor">${brl(g.ganho)}</span></button>`;
-      return cartao("Preço cheio e preço ganho", `<div class="par"><span>Preço cheio</span><span>${brl(cheio)}</span></div><div class="par"><span>Preço ganho</span><span>${brl(ganho)}</span></div><div class="par"><span>Desconto médio</span><span>${((1 - ganho / cheio) * 100).toFixed(2).replace(".", ",")}%</span></div>${com.length < o.length ? `<p class="suave">${o.length - com.length} obra(s) sem preço cheio ficaram fora desta conta.</p>` : ""}<button class="btn cheio" data-acao="compartilhar" style="margin-top:10px">Compartilhar resumo</button>`)
-        + cartao(`Obras ganhas (${o.length})`, D.ganhas.map((g, i) => g.ata ? "" : lg(g, i)).join(""))
-        + cartao("Atas de registro de preços", D.ganhas.map((g, i) => g.ata ? lg(g, i) : "").join(""))
+      const com = obras().filter((o) => o.cheio), cheio = soma(com, "cheio"), ganho = soma(com, "valor");
+      return `<div class="numeros">${numero("Obras ganhas", obras().length, brl(soma(obras(), "valor")))}${numero("Em recurso", lista().filter((o) => o.grupo === "recurso").length, brl(soma(lista().filter((o) => o.grupo === "recurso"), "valor")))}</div>`
+        + `<p class="suave">Situação em ${data(D.obras.posicao)}. Toque na obra para ver os detalhes e os arquivos.</p>`
+        + Object.entries(GRUPOS).map(([g, [nome]]) => { const l = lista().filter((o) => o.grupo === g); return l.length ? cartao(`${nome} (${l.length})`, l.map(linhaObra).join("")) : ""; }).join("")
+        + cartao("Preço cheio e preço ganho", `<div class="par"><span>Preço cheio</span><span>${brl(cheio)}</span></div><div class="par"><span>Preço ganho</span><span>${brl(ganho)}</span></div><div class="par"><span>Desconto médio</span><span>${((1 - ganho / cheio) * 100).toFixed(2).replace(".", ",")}%</span></div><p class="suave">Sem a ata das estradas e sem as obras em recurso.</p><button class="btn cheio" data-acao="compartilhar" style="margin-top:10px">Compartilhar relação</button>`)
         + cartao(`Contratos com órgãos públicos (${D.contratos.length})`, D.contratos.map((c, i) => `<button class="linha" data-contrato="${i}"><span class="cresce"><strong>${esc(c.contrato)} · ${esc(c.orgao)}</strong><span class="suave">${esc(c.objeto)}</span></span><span class="valor">${brl(c.valor)}</span></button>`).join(""));
     }],
     arquivos: ["Arquivos", () => `<input id="busca" type="search" placeholder="Buscar: contrato, Uruana, FGTS..." aria-label="Buscar arquivo" value="${esc(busca)}">`
@@ -129,16 +132,23 @@
     modal(`<h2>${esc(l.orgao)}</h2><p class="suave">${esc(l.objeto)}</p><span class="selo ${TOM[l.fase]}">${esc(l.situacao)}</span><div style="margin-top:12px">
       ${par(l.fase === "recurso" ? l.vence || "Próxima data" : "Disputa", l.data ? `${data(l.data)}${l.hora ? ", " + l.hora : ""} (${falta(l.data)})` : "Sem data")}${par("Edital", l.edital)}${par("Plataforma", l.plataforma)}${par("Quem recorreu", l.quem)}${par("Valor estimado", l.estimado && brl(l.estimado))}${par("Nosso lance", l.lance && brl(l.lance))}</div>
       ${l.fase === "analise" ? `<div class="notas"><strong>${dc ? "Sua resposta: " + esc(dc.texto.split(":")[0]) : "Vamos participar?"}</strong><p class="suave">A resposta vai para o Rafael. Nada é enviado à plataforma.</p><div class="botoes"><button class="btn forte" data-decidir="Participar">Participar</button><button class="btn" data-decidir="Não participar">Não participar</button></div></div>` : ""}
-      ${notas(l.pontos)}<div class="botoes">${seguro(l.pdf) ? `<a class="btn" target="_blank" rel="noopener" href="${seguro(l.pdf)}">Edital (Drive)</a>` : ""}${seguro(l.pasta) ? `<a class="btn" target="_blank" rel="noopener" href="${seguro(l.pasta)}">Pasta (Drive)</a>` : ""}</div>`);
+      ${notas(l.pontos)}${l.arquivo ? `<button class="btn cheio" style="margin-top:12px" data-doc="${esc(l.arquivo)}">Abrir edital</button>` : ""}`);
     $("#modal-corpo").dataset.lic = id;
+  }
+  function abrirObra(n) {
+    const o = lista().find((x) => x.n === n), docs = D.documentos.filter((d) => o.arquivos.includes(d.arquivo));
+    modal(`<h2>${o.n}. ${esc(o.nome)}</h2><p class="suave">${esc(o.objeto)}</p><span class="selo ${GRUPOS[o.grupo][1]}">${GRUPOS[o.grupo][0]}</span>
+      <div class="notas"><strong>O que falta</strong><p>${esc(o.falta)}</p></div>
+      <div style="margin-top:12px">${par("Município ou órgão", o.orgao)}${par("Edital", o.edital)}${par("Processo", o.processo)}${par(o.ata ? "Valor registrado" : "Preço ganho", brl(o.valor))}${par("Preço cheio", o.cheio && brl(o.cheio))}${par("Desconto", o.cheio && ((1 - o.valor / o.cheio) * 100).toFixed(2).replace(".", ",") + "%")}${par("Contrato", o.contrato)}${par("Ordem de serviço", o.ordem)}</div>
+      <h3 class="sub">Arquivos (${docs.length})</h3>${docs.map(linhaDoc).join("") || "<p class='suave'>Nenhum arquivo ainda. Use “Fazer pedido” no Início.</p>"}`);
   }
   const formPedido = () => modal(`<h2>Fazer pedido</h2><form id="form-pedido"><label>O que você precisa?<textarea name="texto" rows="4" maxlength="1000" required placeholder="Ex.: contrato de Ipameri com a planilha vencedora"></textarea></label><button class="btn forte">Enviar ao Rafael</button></form>`);
   const formSenha = () => `<form id="form-senha"><label>Nova senha (pelo menos 6 caracteres)<input name="s1" type="password" autocomplete="new-password" minlength="6" required></label><label>Repita a senha<input name="s2" type="password" autocomplete="new-password" minlength="6" required></label><p class="erro" hidden></p><button class="btn forte">Salvar senha</button></form>`;
 
   async function compartilhar() {
-    const texto = "OBRAS GANHAS PELA RHEMA\n\n" + obras().map((g) => `• ${g.orgao}: ${g.objeto}\n  Preço cheio ${brl(g.cheio)} | Ganho ${brl(g.ganho)}`).join("\n") + `\n\nTotal ganho: ${brl(soma(obras(), "ganho"))}\nPosição em ${quando(D.gerado_em)}`;
-    if (navigator.share) { try { await navigator.share({ title: "Obras ganhas pela Rhema", text: texto }); } catch (e) { if (e.name !== "AbortError") throw e; } }
-    else { await navigator.clipboard.writeText(texto); recado("Resumo copiado."); }
+    const texto = "RELAÇÃO DAS OBRAS GANHAS - RHEMA\n" + Object.entries(GRUPOS).map(([g, [nome]]) => { const l = lista().filter((o) => o.grupo === g); return l.length ? `\n*${nome.toUpperCase()}*\n` + l.map((o) => `${o.n}. ${o.nome}, ${o.orgao} (${o.edital})\n   ${brl(o.valor)}${o.ata ? " (ata, por demanda)" : ""}\n   ${o.falta}`).join("\n") + "\n" : ""; }).join("") + `\nSituação em ${data(D.obras.posicao)}`;
+    if (navigator.share) { try { await navigator.share({ title: "Relação das obras ganhas", text: texto }); } catch (e) { if (e.name !== "AbortError") throw e; } }
+    else { await navigator.clipboard.writeText(texto); recado("Relação copiada."); }
   }
   // Só no computador do Rafael: manda documentos e dados para o banco, com o login dele.
   async function publicar(b) {
@@ -172,12 +182,12 @@
     if (REAL) {
       const { data: { session } } = await sb.auth.getSession(); if (!session) return telaLogin();
       const { data: p, error } = await sb.from("perfis").select("nome,papel,ativo").eq("id", session.user.id).maybeSingle(); if (error) throw error;
-      if (!p?.ativo || !["criador", "dono"].includes(p.papel)) { await sb.auth.signOut(); telaLogin(); return recado("Este acesso não está liberado."); }
+      if (!p?.ativo || !["criador", "dono"].includes(p.papel)) { await sb.auth.signOut({ scope: "local" }); telaLogin(); return recado("Este acesso não está liberado."); }
       eu = p;
     }
     await carregar();
-    if (!D) {
-      if (criador() && LOCAL) { D = await (await fetch(PRIVADO + "dados.json", { cache: "no-store" })).json(); recado("O aplicativo ainda está vazio. Vá em Mais e toque em Enviar atualização."); }
+    if (!D?.obras) {   // banco vazio ou com dados de uma versão antiga
+      if (criador() && LOCAL) { D = await (await fetch(PRIVADO + "dados.json", { cache: "no-store" })).json(); recado("O aplicativo no ar está sem os dados novos. Vá em Mais e toque em Enviar atualização."); }
       else return entrada(`<h2>Quase pronto</h2><p class="suave">As informações ainda não foram enviadas. Fale com o Rafael.</p><button class="btn" data-acao="sair">Sair</button>`);
     }
     $("#entrada").hidden = true; $("#app").hidden = false; aba = "inicio"; render();
@@ -194,7 +204,7 @@
       else if (x.filtro) { if (x.filtro === "fase") fase = x.v; else if (x.filtro === "cat") cat = x.v; else mes = x.v; const p = b.parentElement.scrollLeft; render(false); $(".filtros").scrollLeft = p; }
       else if (x.lic) abrirLic(x.lic);
       else if (x.doc) await abrirDoc(x.doc);
-      else if (x.ganha) { const g = D.ganhas[x.ganha]; modal(`<h2>${esc(g.orgao)}</h2><p class="suave">${esc(g.objeto)}</p><div style="margin-top:12px">${par("Edital", g.edital)}${par("Data", g.data)}${par("Preço cheio", g.cheio && brl(g.cheio))}${par(g.ata ? "Valor registrado" : "Preço ganho", brl(g.ganho))}${par("Desconto", g.cheio && ((1 - g.ganho / g.cheio) * 100).toFixed(2).replace(".", ",") + "%")}</div>${notas(g.situacao)}`); }
+      else if (x.obra) abrirObra(+x.obra);
       else if (x.contrato) { const c = D.contratos[x.contrato]; modal(`<h2>${esc(c.contrato)}</h2><p class="suave">${esc(c.objeto)}</p><div style="margin-top:12px">${par("Órgão", c.orgao)}${par("Valor", brl(c.valor))}${par("Assinatura", c.assinatura)}${par("Vigência", c.vigencia)}${par("Garantia", c.garantia)}${par("Situação", c.status)}</div>${notas(c.obs)}<button class="btn cheio" style="margin-top:12px" data-buscar="${esc((c.contrato.match(/\d+\/\d+/) || [""])[0].replace("/", "-"))}">Ver arquivos deste contrato</button>`); }
       else if (x.buscar) { fechar(); busca = x.buscar; cat = "Todos"; aba = "arquivos"; render(); }
       else if (x.decidir) { b.disabled = true; const id = $("#modal-corpo").dataset.lic, l = D.licitacoes.find((y) => y.id === id); await pedir(`${x.decidir}: ${l.orgao}, ${l.edital}`, "decisao", id); fechar(); render(false); recado("Resposta registrada."); }
@@ -205,7 +215,7 @@
       else if (x.acao === "compartilhar") await compartilhar();
       else if (x.acao === "publicar") await publicar(b);
       else if (x.acao === "trocar-senha") modal("<h2>Trocar senha</h2>" + formSenha());
-      else if (x.acao === "sair") { if (REAL) await sb.auth.signOut(); D = eu = null; pedidos = []; $("#tela").innerHTML = ""; telaLogin(); }
+      else if (x.acao === "sair") { if (REAL) await sb.auth.signOut({ scope: "local" }); D = eu = null; pedidos = []; $("#tela").innerHTML = ""; telaLogin(); }
     } catch (e) { b.disabled = false; falhou(e); }
   });
   document.addEventListener("input", (e) => {

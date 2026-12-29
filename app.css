@@ -44,3 +44,4 @@ label{display:grid;gap:6px;font-weight:600;font-size:14px}form{display:grid;gap:
 .notas{background:var(--fundo);border-radius:11px;padding:12px;font-size:14.5px;margin-top:12px;overflow-wrap:anywhere}.notas p+p{margin-top:8px}
 .recado{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:20;background:#1B2333;color:#fff;border-radius:12px;padding:13px 16px;max-width:520px;margin:auto;font-size:15px}
 .passos{padding-left:20px;margin:8px 0 0;font-size:15px}.passos li+li{margin-top:6px}
+.proximo{display:block;font-size:14px;margin-top:4px}.cresce>.valor{display:block;white-space:normal;margin-top:2px}.sub{font-size:16px;margin:18px 0 10px}
