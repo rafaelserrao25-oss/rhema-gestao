@@ -165,7 +165,7 @@
   function telaLogin() {
     if (!REAL) return entrada(LOCAL ? `<h2>Modo de teste</h2><p class="suave">Só abre neste computador. No ar, esta tela pede e-mail e senha.</p><button class="btn forte" data-teste="dono">Ver como Dannylo</button><button class="btn" data-teste="criador">Ver como Rafael</button>` : `<h2>Em preparação</h2><p class="suave">O aplicativo ainda não foi ligado.</p>`);
     const iphone = /iPhone|iPad/.test(navigator.userAgent), instalado = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
-    entrada(`<h2>Rhema Gestão</h2><form id="form-login"><label>E-mail<input name="email" type="email" autocomplete="username" autocapitalize="none" required></label><label>Senha<input name="senha" type="password" autocomplete="current-password" required></label><p class="erro" hidden></p><button class="btn forte">Entrar</button></form>
+    entrada(`<h2>Rhema Gestão</h2><form id="form-login"><label>Usuário ou e-mail<input name="email" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label><label>Senha<input name="senha" type="password" autocomplete="current-password" required></label><p class="erro" hidden></p><button class="btn forte">Entrar</button></form>
       ${instalado ? "" : `<div class="notas"><strong>Colocar na tela do celular</strong>${iphone ? `<ol class="passos"><li>No Safari, toque em Compartilhar.</li><li>Toque em “Adicionar à Tela de Início”.</li><li>Abra pelo ícone da Rhema e entre.</li></ol>` : `<p class="suave">No menu do navegador, escolha “Instalar aplicativo” ou “Adicionar à tela inicial”.</p>`}</div>`}`);
   }
   async function abrir() {
@@ -183,6 +183,8 @@
     $("#entrada").hidden = true; $("#app").hidden = false; aba = "inicio"; render();
   }
 
+  // "dannylo" vira dannylo@func.rhema.local, o mesmo padrão do sistema completo.
+  const login = (u) => { u = u.trim().toLowerCase(); return u.includes("@") ? u : u + "@func.rhema.local"; };
   const falhou = (e) => { console.error(e); recado(navigator.onLine ? "Não deu certo. Tente de novo; se continuar, avise o Rafael." : "Sem internet no momento."); };
   document.addEventListener("click", async (ev) => {
     if (ev.target.id === "folha-modal") return fechar();
@@ -215,7 +217,7 @@
     ev.preventDefault(); const f = ev.target, b = f.querySelector("button"), v = new FormData(f), er = f.querySelector(".erro"); if (er) er.hidden = true; b.disabled = true;
     const erro = (t) => { er.textContent = t; er.hidden = false; };
     try {
-      if (f.id === "form-login") { const { error } = await sb.auth.signInWithPassword({ email: v.get("email").trim(), password: v.get("senha") }); if (error) erro(error.status === 400 ? "E-mail ou senha incorretos." : "Não foi possível entrar agora. Tente de novo."); else await abrir(); }
+      if (f.id === "form-login") { const { error } = await sb.auth.signInWithPassword({ email: login(v.get("email")), password: v.get("senha") }); if (error) erro(error.status === 400 ? "Usuário ou senha incorretos." : "Não foi possível entrar agora. Tente de novo."); else await abrir(); }
       if (f.id === "form-pedido" && v.get("texto").trim()) { await pedir(v.get("texto").trim()); fechar(); render(false); recado("Pedido registrado."); }
       if (f.id === "form-resposta") { await responder(f.dataset.id, v.get("r").trim()); fechar(); render(false); }
       if (f.id === "form-senha") {
